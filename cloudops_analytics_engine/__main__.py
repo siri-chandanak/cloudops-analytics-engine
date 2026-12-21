@@ -1,75 +1,43 @@
-events = [
-    ("api-gateway", 200, 120),
-    ("orders-service", 201, 80),
-    ("orders-service", 500, 950),
-    ("payments-service", 503, 410),
-    ("api-gateway", 404, 240),
-]
-
-total_requests = len(events)
-total_latency = 0
-error_count = 0
-server_error_count = 0
-
-service_counts = {}
-error_status_counts = {}
-unique_services = set()
-unique_error_statuses = set()
-
-for service, status_code, latency_ms in events:
-
-    total_latency += latency_ms
-
-    unique_services.add(service)
-
-    service_counts[service] = (
-        service_counts.get(service, 0) + 1
-    )
-
-    if 400 <= status_code <= 599:
-        error_count += 1
-
-        unique_error_statuses.add(status_code)
-
-        error_status_counts[status_code] = (
-            error_status_counts.get(status_code, 0) + 1
-        )
-
-    if 500 <= status_code <= 599:
-        server_error_count += 1
-
-average_latency = (
-    total_latency / total_requests
-    if total_requests else 0
+from cloudops_analytics_engine.metrics import (
+    Event,
+    calculate_metrics,
+    count_requests_by_service,
+    count_error_statuses,
 )
 
-error_rate = (
-    error_count / total_requests * 100
-    if total_requests else 0
-)
 
-server_error_rate = (
-    server_error_count / total_requests * 100
-    if total_requests else 0
-)
+def main() -> None:
 
-print("CloudOps Analytics Report")
-print("-------------------------")
-print(f"Total requests: {total_requests}")
-print(f"Average latency: {average_latency:.2f} ms")
-print(f"Error rate: {error_rate:.2f}%")
-print(f"Server error rate: {server_error_rate:.2f}%")
-print(f"Unique services: {len(unique_services)}")
+    events: list[Event] = [
+        ("api-gateway", 200, 120),
+        ("orders-service", 201, 80),
+        ("orders-service", 500, 950),
+        ("payments-service", 503, 410),
+        ("api-gateway", 404, 240),
+    ]
 
-print("\nRequests by service:")
+    metrics = calculate_metrics(events)
+    service_counts = count_requests_by_service(events)
+    error_counts = count_error_statuses(events)
 
-for service, count in service_counts.items():
-    print(f"{service}: {count}")
+    print("CloudOps Analytics Report")
+    print("-------------------------")
+    print(f"Total requests: {metrics['total_requests']}")
+    print(f"Average latency: {metrics['average_latency']:.2f} ms")
+    print(f"Error rate: {metrics['error_rate']:.2f}%")
+    print(f"Server error rate: {metrics['server_error_rate']:.2f}%")
+    print(f"Unique services: {len(service_counts)}")
 
-print("\nErrors by HTTP status:")
+    print("\nRequests by service:")
 
-for status_code, count in error_status_counts.items():
-    print(f"{status_code}: {count}")
+    for service, count in service_counts.items():
+        print(f"{service}: {count}")
 
-print("\nUnique error statuses:")
-print(sorted(unique_error_statuses))
+    print("\nErrors by HTTP status:")
+
+    for status_code, count in error_counts.items():
+        print(f"{status_code}: {count}")
+
+
+if __name__ == "__main__":
+    main()
