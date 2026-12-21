@@ -1,0 +1,27 @@
+[
+  {
+    "timestamp": "2026-12-21T10:00:00Z",
+    "service": "api-gateway",
+    "method": "GET",
+    "endpoint": "/health",
+    "status_code": 200,
+    "latency_ms": 120
+  },
+  {
+    "timestamp": "2026-12-21T10:01:00Z",
+    "service": "orders-service",
+    "method": "GET",
+    "endpoint": "/orders",
+    "status_code": 500,
+    "latency_ms": 950,
+    "error_code": "DATABASE_TIMEOUT"
+  },
+  {
+    "timestamp": "2026-12-21T10:02:00Z",
+    "service": "payments-service",
+    "method": "POST",
+    "endpoint": "/payments",
+    "status_code": "INVALID",
+    "latency_ms": 410
+  }
+]

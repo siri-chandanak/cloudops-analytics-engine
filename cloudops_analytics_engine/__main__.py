@@ -1,52 +1,62 @@
-from datetime import datetime, timezone
+import sys
 
-from cloudops_analytics_engine.models import LogRecord
+from pathlib import Path
+
 from cloudops_analytics_engine.metrics import MetricsCollector
 from cloudops_analytics_engine.reporting import ReportGenerator
-from cloudops_analytics_engine.parsers.base import InMemoryLogParser
+from cloudops_analytics_engine.parsers.file_parsers import (
+    create_parser,
+)
 
 
-def main() -> None:
+def main() -> int:
 
-    timestamp = datetime(
-        2026, 12, 21, 10, 0,
-        tzinfo=timezone.utc,
-    )
+    if len(sys.argv) != 2:
 
-    records = [
-        LogRecord(
-            timestamp, "api-gateway", "GET", "/health",
-            200, 120,
-        ),
-        LogRecord(
-            timestamp, "orders-service", "POST", "/orders",
-            201, 80,
-        ),
-        LogRecord(
-            timestamp, "orders-service", "GET", "/orders",
-            500, 950, "DATABASE_TIMEOUT",
-        ),
-        LogRecord(
-            timestamp, "payments-service", "POST", "/payments",
-            503, 410, "SERVICE_UNAVAILABLE",
-        ),
-        LogRecord(
-            timestamp, "api-gateway", "GET", "/products/123",
-            404, 240, "NOT_FOUND",
-        ),
-    ]
+        print(
+            "Usage: python -m cloudops_analytics_engine <file>",
+            file=sys.stderr,
+        )
 
-    parser = InMemoryLogParser(records)
+        return 2
+
+    path = Path(sys.argv[1])
+
+    try:
+
+        parser = create_parser(path)
+
+    except ValueError as exc:
+
+        print(f"Error: {exc}", file=sys.stderr)
+
+        return 2
+
     result = parser.parse()
+
+    if result.fatal_error:
+
+        print(
+            f"File error: {result.fatal_error}",
+            file=sys.stderr,
+        )
+
+        return 1
+
+    for issue in result.issues:
+
+        print(f"Warning: {issue}", file=sys.stderr)
 
     collector = MetricsCollector()
     metrics = collector.collect(result.records)
 
     generator = ReportGenerator()
-    report = generator.generate(metrics)
 
-    print(report)
+    print(generator.generate(metrics))
+    print(f"\nRejected records: {len(result.issues)}")
+
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())
