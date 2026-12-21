@@ -34,6 +34,13 @@ def main() -> int:
 
     result = parser.parse()
 
+    collector = MetricsCollector()
+    metrics = collector.collect(result.records)
+
+    for issue in result.issues:
+
+        print(f"Warning: {issue}", file=sys.stderr)
+
     if result.fatal_error:
 
         print(
@@ -43,17 +50,10 @@ def main() -> int:
 
         return 1
 
-    for issue in result.issues:
-
-        print(f"Warning: {issue}", file=sys.stderr)
-
-    collector = MetricsCollector()
-    metrics = collector.collect(result.records)
-
     generator = ReportGenerator()
 
     print(generator.generate(metrics))
-    print(f"\nRejected records: {len(result.issues)}")
+    print(f"\nRejected records: {result.rejected_records}")
 
     return 0
 

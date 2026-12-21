@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 
 from cloudops_analytics_engine.models import LogRecord
+from collections.abc import Iterable
 
 
 @dataclass
@@ -18,9 +19,9 @@ class Metrics:
 
 class MetricsCollector:
 
-    def collect(self, records: list[LogRecord]) -> Metrics:
+    def collect(self, records: Iterable[LogRecord]) -> Metrics:
 
-        total_requests = len(records)
+        total_requests = 0
         total_latency = 0.0
         error_count = 0
         server_error_count = 0
@@ -29,6 +30,8 @@ class MetricsCollector:
         error_status_counts: dict[int, int] = {}
 
         for record in records:
+
+            total_requests += 1
 
             total_latency += record.latency_ms
 
