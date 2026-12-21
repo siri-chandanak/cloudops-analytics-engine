@@ -1,42 +1,51 @@
-from cloudops_analytics_engine.metrics import (
-    Event,
-    calculate_metrics,
-    count_requests_by_service,
-    count_error_statuses,
-)
+from datetime import datetime, timezone
+
+from cloudops_analytics_engine.models import LogRecord
+from cloudops_analytics_engine.metrics import MetricsCollector
+from cloudops_analytics_engine.reporting import ReportGenerator
+from cloudops_analytics_engine.parsers.base import InMemoryLogParser
 
 
 def main() -> None:
 
-    events: list[Event] = [
-        ("api-gateway", 200, 120),
-        ("orders-service", 201, 80),
-        ("orders-service", 500, 950),
-        ("payments-service", 503, 410),
-        ("api-gateway", 404, 240),
+    timestamp = datetime(
+        2026, 12, 21, 10, 0,
+        tzinfo=timezone.utc,
+    )
+
+    records = [
+        LogRecord(
+            timestamp, "api-gateway", "GET", "/health",
+            200, 120,
+        ),
+        LogRecord(
+            timestamp, "orders-service", "POST", "/orders",
+            201, 80,
+        ),
+        LogRecord(
+            timestamp, "orders-service", "GET", "/orders",
+            500, 950, "DATABASE_TIMEOUT",
+        ),
+        LogRecord(
+            timestamp, "payments-service", "POST", "/payments",
+            503, 410, "SERVICE_UNAVAILABLE",
+        ),
+        LogRecord(
+            timestamp, "api-gateway", "GET", "/products/123",
+            404, 240, "NOT_FOUND",
+        ),
     ]
 
-    metrics = calculate_metrics(events)
-    service_counts = count_requests_by_service(events)
-    error_counts = count_error_statuses(events)
+    parser = InMemoryLogParser(records)
+    result = parser.parse()
 
-    print("CloudOps Analytics Report")
-    print("-------------------------")
-    print(f"Total requests: {metrics['total_requests']}")
-    print(f"Average latency: {metrics['average_latency']:.2f} ms")
-    print(f"Error rate: {metrics['error_rate']:.2f}%")
-    print(f"Server error rate: {metrics['server_error_rate']:.2f}%")
-    print(f"Unique services: {len(service_counts)}")
+    collector = MetricsCollector()
+    metrics = collector.collect(result.records)
 
-    print("\nRequests by service:")
+    generator = ReportGenerator()
+    report = generator.generate(metrics)
 
-    for service, count in service_counts.items():
-        print(f"{service}: {count}")
-
-    print("\nErrors by HTTP status:")
-
-    for status_code, count in error_counts.items():
-        print(f"{status_code}: {count}")
+    print(report)
 
 
 if __name__ == "__main__":
