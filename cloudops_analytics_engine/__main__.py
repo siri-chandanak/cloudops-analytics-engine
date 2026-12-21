@@ -4,6 +4,7 @@ from pathlib import Path
 
 from cloudops_analytics_engine.metrics import MetricsCollector
 from cloudops_analytics_engine.reporting import ReportGenerator
+from cloudops_analytics_engine.parsers.api_parser import APILogParser
 from cloudops_analytics_engine.parsers.file_parsers import (
     create_parser,
 )
@@ -20,11 +21,17 @@ def main() -> int:
 
         return 2
 
-    path = Path(sys.argv[1])
+    source = sys.argv[1]
 
     try:
 
-        parser = create_parser(path)
+        if source.startswith(("http://", "https://")):
+
+            parser = APILogParser(source)
+
+        else:
+
+            parser = create_parser(Path(source))
 
     except ValueError as exc:
 
