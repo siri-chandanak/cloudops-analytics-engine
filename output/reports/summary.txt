@@ -1,40 +1,51 @@
 CloudOps Analytics Report
 -------------------------
-Total requests: 2
-Error responses: 1
-Server errors: 1
-Average latency: 535.00 ms
-Error rate: 50.00%
-Server error rate: 50.00%
-Unique services: 2
+Total requests: 200
+Error responses: 18
+Server errors: 7
+Average latency: 170.03 ms
+Error rate: 9.00%
+Server error rate: 3.50%
+Unique services: 5
 
 Requests by service:
-api-gateway: 1
-orders-service: 1
+api-gateway: 30
+auth-service: 44
+inventory-service: 41
+orders-service: 44
+payments-service: 41
 
 Errors by HTTP status:
-500: 1
+401: 3
+404: 8
+500: 5
+503: 2
 
-Rejected records (entire source): 1
+Rejected records (entire source): 5
 
 Advanced Analytics
 ------------------
 
 Latency percentiles:
-P50: 535.00 ms
-P95: 908.50 ms
-P99: 941.70 ms
+P50: 139.78 ms
+P95: 412.85 ms
+P99: 570.31 ms
 
 Service summary:
-       service  requests  errors  average_latency_ms  p95_latency_ms  error_rate_pct
-   api-gateway         1       0               120.0           120.0             0.0
-orders-service         1       1               950.0           950.0           100.0
+          service  requests  errors  average_latency_ms  p95_latency_ms  error_rate_pct
+      api-gateway        30       1           84.646333        161.3200        3.333333
+     auth-service        44       5          127.160227        336.5115       11.363636
+inventory-service        41       4          141.003902        242.8500        9.756098
+   orders-service        44       4          194.543182        385.3550        9.090909
+ payments-service        41       4          281.227317        497.5500        9.756098
 
 Error frequency:
-     error_label  count
-DATABASE_TIMEOUT      1
+        error_label  count
+          NOT_FOUND      8
+   DATABASE_TIMEOUT      5
+       AUTH_FAILURE      3
+SERVICE_UNAVAILABLE      2
 
 Minute-level summary:
                    minute  requests  average_latency_ms  p95_latency_ms
-2026-12-21 10:00:00+00:00         1               120.0           120.0
-2026-12-21 10:01:00+00:00         1               950.0           950.0
+2026-12-21 10:00:00+00:00       200            170.0291         412.851
