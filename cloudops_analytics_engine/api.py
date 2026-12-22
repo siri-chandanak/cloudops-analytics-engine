@@ -1,10 +1,15 @@
 from dataclasses import asdict
 
+from confluent_kafka import KafkaException
 from fastapi import FastAPI, HTTPException, Query
 from sqlalchemy.exc import SQLAlchemyError
 
 from cloudops_analytics_engine.analytics import AdvancedAnalytics
 from cloudops_analytics_engine.db import get_session_factory
+from cloudops_analytics_engine.kafka_client import (
+    TELEMETRY_TOPIC,
+    publish_messages,
+)
 from cloudops_analytics_engine.metrics import MetricsCollector
 from cloudops_analytics_engine.repository import (
     get_revision,
@@ -106,3 +111,36 @@ def telemetry_summary(
             status_code=503,
             detail="Telemetry storage unavailable",
         ) from exc
+
+
+@app.post("/v1/telemetry/publish", status_code=202)
+def publish_telemetry(payload: TelemetryBatch) -> dict:
+
+    messages = (
+        (
+            event.service,
+            event.model_dump_json(),
+        )
+        for event in payload.records
+    )
+
+    try:
+        published = publish_messages(
+            TELEMETRY_TOPIC,
+            messages,
+        )
+
+    except (
+        KafkaException,
+        BufferError,
+        RuntimeError,
+    ) as exc:
+        raise HTTPException(
+            status_code=503,
+            detail="Kafka publication was not fully confirmed",
+        ) from exc
+
+    return {
+        "published": published,
+        "status": "accepted",
+    }
