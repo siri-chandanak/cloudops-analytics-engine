@@ -7,7 +7,6 @@ from cloudops_analytics_engine.models import LogRecord
 
 @dataclass
 class ParseResult:
-
     records: Iterable[LogRecord] = field(default_factory=tuple)
     issues: list[str] = field(default_factory=list)
     rejected_records: int = 0
@@ -22,7 +21,6 @@ class ParseResult:
 
 
 class LogParser(ABC):
-
     @abstractmethod
     def parse(self) -> ParseResult:
 
@@ -30,7 +28,6 @@ class LogParser(ABC):
 
 
 class InMemoryLogParser(LogParser):
-
     def __init__(self, records: list[LogRecord]) -> None:
 
         self.records = records

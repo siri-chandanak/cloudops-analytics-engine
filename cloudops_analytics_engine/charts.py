@@ -4,15 +4,14 @@ import matplotlib
 
 matplotlib.use("Agg")
 
-import matplotlib.pyplot as plt
 import matplotlib.dates as mdates
-
+import matplotlib.pyplot as plt
 from matplotlib.figure import Figure
 
 from cloudops_analytics_engine.analytics import AnalyticsResult
 
-class ChartGenerator:
 
+class ChartGenerator:
     def save_chart(
         self,
         figure: Figure,
@@ -20,7 +19,6 @@ class ChartGenerator:
     ) -> Path:
 
         try:
-
             figure.tight_layout()
 
             figure.savefig(
@@ -30,7 +28,6 @@ class ChartGenerator:
             )
 
         finally:
-
             plt.close(figure)
 
         return path
@@ -46,7 +43,6 @@ class ChartGenerator:
         data = result.error_frequency.head(15)
 
         if data.empty:
-
             ax.text(
                 0.5,
                 0.5,
@@ -57,7 +53,6 @@ class ChartGenerator:
             )
 
         else:
-
             ax.barh(
                 data["error_label"],
                 data["count"],
@@ -88,7 +83,6 @@ class ChartGenerator:
         data = result.minute_summary
 
         if data.empty:
-
             ax.text(
                 0.5,
                 0.5,
@@ -99,7 +93,6 @@ class ChartGenerator:
             )
 
         else:
-
             ax.plot(
                 data["minute"],
                 data["requests"],
@@ -108,9 +101,7 @@ class ChartGenerator:
                 linewidth=2,
             )
 
-            ax.xaxis.set_major_formatter(
-                mdates.DateFormatter("%m-%d %H:%M")
-            )
+            ax.xaxis.set_major_formatter(mdates.DateFormatter("%m-%d %H:%M"))
 
             figure.autofmt_xdate()
 
@@ -136,7 +127,6 @@ class ChartGenerator:
         data = result.minute_summary
 
         if data.empty:
-
             ax.text(
                 0.5,
                 0.5,
@@ -147,7 +137,6 @@ class ChartGenerator:
             )
 
         else:
-
             ax.plot(
                 data["minute"],
                 data["average_latency_ms"],
@@ -164,9 +153,7 @@ class ChartGenerator:
                 marker="s",
             )
 
-            ax.xaxis.set_major_formatter(
-                mdates.DateFormatter("%m-%d %H:%M")
-            )
+            ax.xaxis.set_major_formatter(mdates.DateFormatter("%m-%d %H:%M"))
 
             ax.legend()
 

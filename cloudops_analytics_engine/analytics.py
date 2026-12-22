@@ -8,7 +8,6 @@ from cloudops_analytics_engine.models import LogRecord
 
 @dataclass
 class AnalyticsResult:
-
     latency_percentiles: dict[str, float | None]
     service_summary: pd.DataFrame
     error_frequency: pd.DataFrame
@@ -16,7 +15,6 @@ class AnalyticsResult:
 
 
 class AdvancedAnalytics:
-
     def build_dataframe(
         self,
         records: Iterable[LogRecord],
@@ -57,9 +55,7 @@ class AdvancedAnalytics:
 
         frame["latency_ms"] = frame["latency_ms"].astype(float)
 
-        frame["is_error"] = frame["status_code"].between(
-            400, 599
-        )
+        frame["is_error"] = frame["status_code"].between(400, 599)
 
         return frame
 
@@ -69,7 +65,6 @@ class AdvancedAnalytics:
     ) -> dict[str, float | None]:
 
         if frame.empty:
-
             return {
                 "P50": None,
                 "P95": None,
@@ -87,19 +82,21 @@ class AdvancedAnalytics:
         frame: pd.DataFrame,
     ) -> pd.DataFrame:
 
-        summary = frame.groupby("service").agg(
-            requests=("latency_ms", "size"),
-            errors=("is_error", "sum"),
-            average_latency_ms=("latency_ms", "mean"),
-            p95_latency_ms=(
-                "latency_ms",
-                lambda values: values.quantile(0.95),
-            ),
-        ).reset_index()
-
-        summary["error_rate_pct"] = (
-            summary["errors"] / summary["requests"] * 100
+        summary = (
+            frame.groupby("service")
+            .agg(
+                requests=("latency_ms", "size"),
+                errors=("is_error", "sum"),
+                average_latency_ms=("latency_ms", "mean"),
+                p95_latency_ms=(
+                    "latency_ms",
+                    lambda values: values.quantile(0.95),
+                ),
+            )
+            .reset_index()
         )
+
+        summary["error_rate_pct"] = summary["errors"] / summary["requests"] * 100
 
         return summary
 
@@ -131,18 +128,20 @@ class AdvancedAnalytics:
         frame: pd.DataFrame,
     ) -> pd.DataFrame:
 
-        frame = frame.assign(
-            minute=frame["timestamp"].dt.floor("min")
-        )
+        frame = frame.assign(minute=frame["timestamp"].dt.floor("min"))
 
-        return frame.groupby("minute").agg(
-            requests=("latency_ms", "size"),
-            average_latency_ms=("latency_ms", "mean"),
-            p95_latency_ms=(
-                "latency_ms",
-                lambda values: values.quantile(0.95),
-            ),
-        ).reset_index()
+        return (
+            frame.groupby("minute")
+            .agg(
+                requests=("latency_ms", "size"),
+                average_latency_ms=("latency_ms", "mean"),
+                p95_latency_ms=(
+                    "latency_ms",
+                    lambda values: values.quantile(0.95),
+                ),
+            )
+            .reset_index()
+        )
 
     def analyze(
         self,

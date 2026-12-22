@@ -21,9 +21,7 @@ def test_api_success(monkeypatch, sample_payload):
         response.encoding = "utf-8"
         response.headers["Content-Type"] = "application/json"
 
-        response._content = json.dumps(
-            sample_payload
-        ).encode("utf-8")
+        response._content = json.dumps(sample_payload).encode("utf-8")
 
         return response
 
@@ -61,9 +59,7 @@ def test_api_http_error(monkeypatch, status_code):
         fake_get,
     )
 
-    result = APILogParser(
-        "http://localhost:8000/telemetry"
-    ).parse()
+    result = APILogParser("http://localhost:8000/telemetry").parse()
 
     assert list(result.records) == []
     assert result.fatal_error is not None
@@ -81,9 +77,7 @@ def test_api_timeout(monkeypatch):
         fake_get,
     )
 
-    result = APILogParser(
-        "http://localhost:8000/telemetry"
-    ).parse()
+    result = APILogParser("http://localhost:8000/telemetry").parse()
 
     assert list(result.records) == []
     assert "timeout" in result.fatal_error.lower()

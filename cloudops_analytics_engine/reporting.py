@@ -1,9 +1,8 @@
-from cloudops_analytics_engine.metrics import Metrics
 from cloudops_analytics_engine.analytics import AnalyticsResult
+from cloudops_analytics_engine.metrics import Metrics
 
 
 class ReportGenerator:
-
     def generate(self, metrics: Metrics) -> str:
 
         lines = [
@@ -20,20 +19,17 @@ class ReportGenerator:
             "Requests by service:",
         ]
 
-        for service, count in sorted(
-            metrics.service_counts.items()
-        ):
+        for service, count in sorted(metrics.service_counts.items()):
             lines.append(f"{service}: {count}")
 
         lines.append("")
         lines.append("Errors by HTTP status:")
 
-        for status, count in sorted(
-            metrics.error_status_counts.items()
-        ):
+        for status, count in sorted(metrics.error_status_counts.items()):
             lines.append(f"{status}: {count}")
 
         return "\n".join(lines)
+
 
 def generate_advanced_report(result: AnalyticsResult) -> str:
 
@@ -46,25 +42,22 @@ def generate_advanced_report(result: AnalyticsResult) -> str:
     ]
 
     for name, value in result.latency_percentiles.items():
-
-        formatted = (
-            f"{value:.2f} ms"
-            if value is not None
-            else "N/A"
-        )
+        formatted = f"{value:.2f} ms" if value is not None else "N/A"
 
         lines.append(f"{name}: {formatted}")
 
-    lines.extend([
-        "",
-        "Service summary:",
-        result.service_summary.to_string(index=False),
-        "",
-        "Error frequency:",
-        result.error_frequency.to_string(index=False),
-        "",
-        "Minute-level summary:",
-        result.minute_summary.to_string(index=False),
-    ])
+    lines.extend(
+        [
+            "",
+            "Service summary:",
+            result.service_summary.to_string(index=False),
+            "",
+            "Error frequency:",
+            result.error_frequency.to_string(index=False),
+            "",
+            "Minute-level summary:",
+            result.minute_summary.to_string(index=False),
+        ]
+    )
 
     return "\n".join(lines)

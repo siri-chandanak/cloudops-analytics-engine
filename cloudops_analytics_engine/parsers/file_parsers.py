@@ -1,6 +1,5 @@
 import csv
 import json
-
 from abc import abstractmethod
 from collections.abc import Iterator
 from pathlib import Path
@@ -13,7 +12,6 @@ from cloudops_analytics_engine.parsers.base import (
 from cloudops_analytics_engine.parsers.normalization import (
     normalize_record,
 )
-
 
 REQUIRED_FIELDS = (
     "timestamp",
@@ -28,7 +26,6 @@ TEXT_FIELDS = REQUIRED_FIELDS + ("error_code",)
 
 
 class FileLogParser(LogParser):
-
     def __init__(self, path: Path) -> None:
 
         self.path = path
@@ -49,41 +46,34 @@ class FileLogParser(LogParser):
 
         raise NotImplementedError
 
-class CSVLogParser(FileLogParser):
 
+class CSVLogParser(FileLogParser):
     def iter_records(
         self,
         result: ParseResult,
     ) -> Iterator[LogRecord]:
 
         try:
-
             with self.path.open(
                 "r",
                 encoding="utf-8-sig",
                 newline="",
             ) as file:
-
                 reader = csv.DictReader(file, strict=True)
 
                 headers = reader.fieldnames or []
 
                 if not set(REQUIRED_FIELDS).issubset(headers):
-
-                    result.fatal_error = (
-                        "Missing required CSV columns"
-                    )
+                    result.fatal_error = "Missing required CSV columns"
 
                     return
 
                 if len(headers) != len(set(headers)):
-
                     result.fatal_error = "Duplicate CSV columns"
 
                     return
 
                 for row in reader:
-
                     record = normalize_record(
                         row,
                         result,
@@ -94,33 +84,28 @@ class CSVLogParser(FileLogParser):
                         yield record
 
         except (OSError, UnicodeError, csv.Error) as exc:
-
             result.fatal_error = str(exc)
 
-class JSONLogParser(FileLogParser):
 
+class JSONLogParser(FileLogParser):
     def iter_records(
         self,
         result: ParseResult,
     ) -> Iterator[LogRecord]:
 
         try:
-
             with self.path.open(
                 "r",
                 encoding="utf-8-sig",
             ) as file:
-
                 payload = json.load(file)
 
             if not isinstance(payload, list):
-
                 result.fatal_error = "JSON root must be an array"
 
                 return
 
             for index, item in enumerate(payload, start=1):
-
                 record = normalize_record(
                     item,
                     result,
@@ -131,37 +116,29 @@ class JSONLogParser(FileLogParser):
                     yield record
 
         except (OSError, UnicodeError, json.JSONDecodeError) as exc:
-
             result.fatal_error = str(exc)
 
-class JSONLinesLogParser(FileLogParser):
 
+class JSONLinesLogParser(FileLogParser):
     def iter_records(
         self,
         result: ParseResult,
     ) -> Iterator[LogRecord]:
 
         try:
-
             with self.path.open(
                 "r",
                 encoding="utf-8-sig",
             ) as file:
-
                 for line_number, line in enumerate(file, start=1):
-
                     if not line.strip():
                         continue
 
                     try:
-
                         raw = json.loads(line)
 
                     except json.JSONDecodeError:
-
-                        result.reject(
-                            f"JSONL line {line_number}: Invalid JSON"
-                        )
+                        result.reject(f"JSONL line {line_number}: Invalid JSON")
 
                         continue
 
@@ -175,25 +152,21 @@ class JSONLinesLogParser(FileLogParser):
                         yield record
 
         except (OSError, UnicodeError) as exc:
-
             result.fatal_error = str(exc)
 
-class TextLogParser(FileLogParser):
 
+class TextLogParser(FileLogParser):
     def iter_records(
         self,
         result: ParseResult,
     ) -> Iterator[LogRecord]:
 
         try:
-
             with self.path.open(
                 "r",
                 encoding="utf-8-sig",
             ) as file:
-
                 for line_number, line in enumerate(file, start=1):
-
                     if not line.strip():
                         continue
 
@@ -203,10 +176,8 @@ class TextLogParser(FileLogParser):
                     values = line.rstrip("\r\n").split("|")
 
                     if len(values) != len(TEXT_FIELDS):
-
                         result.reject(
-                            f"Text line {line_number}: "
-                            "Incorrect number of fields"
+                            f"Text line {line_number}: Incorrect number of fields"
                         )
 
                         continue
@@ -223,8 +194,8 @@ class TextLogParser(FileLogParser):
                         yield record
 
         except (OSError, UnicodeError) as exc:
-
             result.fatal_error = str(exc)
+
 
 def create_parser(path: Path) -> LogParser:
 
@@ -238,9 +209,6 @@ def create_parser(path: Path) -> LogParser:
     parser_class = parsers.get(path.suffix.lower())
 
     if parser_class is None:
-
-        raise ValueError(
-            f"Unsupported file format: {path.suffix}"
-        )
+        raise ValueError(f"Unsupported file format: {path.suffix}")
 
     return parser_class(path)

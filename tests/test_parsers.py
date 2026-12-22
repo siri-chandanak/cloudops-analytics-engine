@@ -4,8 +4,8 @@ import json
 import pytest
 
 from cloudops_analytics_engine.parsers.file_parsers import (
-    create_parser,
     TEXT_FIELDS,
+    create_parser,
 )
 
 
@@ -18,13 +18,11 @@ def test_file_parsers(tmp_path, sample_payload, extension):
     path = tmp_path / f"sample{extension}"
 
     if extension == ".csv":
-
         with path.open(
             "w",
             encoding="utf-8",
             newline="",
         ) as file:
-
             writer = csv.DictWriter(
                 file,
                 fieldnames=TEXT_FIELDS,
@@ -34,31 +32,23 @@ def test_file_parsers(tmp_path, sample_payload, extension):
             writer.writerows(sample_payload)
 
     elif extension == ".json":
-
         path.write_text(
             json.dumps(sample_payload),
             encoding="utf-8",
         )
 
     elif extension == ".jsonl":
-
         path.write_text(
-            "\n".join(
-                json.dumps(row)
-                for row in sample_payload
-            ) + "\n",
+            "\n".join(json.dumps(row) for row in sample_payload) + "\n",
             encoding="utf-8",
         )
 
     else:
-
         lines = []
 
         for row in sample_payload:
-
             values = [
-                "" if row[field] is None else str(row[field])
-                for field in TEXT_FIELDS
+                "" if row[field] is None else str(row[field]) for field in TEXT_FIELDS
             ]
 
             lines.append("|".join(values))
@@ -79,9 +69,7 @@ def test_file_parsers(tmp_path, sample_payload, extension):
 
 def test_missing_file(tmp_path):
 
-    result = create_parser(
-        tmp_path / "missing.csv"
-    ).parse()
+    result = create_parser(tmp_path / "missing.csv").parse()
 
     assert list(result.records) == []
     assert result.fatal_error is not None
@@ -90,7 +78,6 @@ def test_missing_file(tmp_path):
 def test_unsupported_extension(tmp_path):
 
     with pytest.raises(ValueError, match="Unsupported"):
-
         create_parser(tmp_path / "sample.xml")
 
 

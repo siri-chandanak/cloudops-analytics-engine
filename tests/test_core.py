@@ -29,15 +29,12 @@ def test_log_record_properties(sample_records):
 def test_invalid_log_record(sample_records, changes):
 
     with pytest.raises(ValueError):
-
         replace(sample_records[0], **changes)
 
 
 def test_metrics(sample_records):
 
-    metrics = MetricsCollector().collect(
-        iter(sample_records)
-    )
+    metrics = MetricsCollector().collect(iter(sample_records))
 
     assert metrics.total_requests == 2
     assert metrics.error_count == 1

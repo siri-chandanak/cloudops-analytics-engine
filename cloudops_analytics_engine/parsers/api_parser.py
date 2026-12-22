@@ -15,7 +15,6 @@ from cloudops_analytics_engine.parsers.normalization import (
 
 
 class APILogParser(LogParser):
-
     def __init__(
         self,
         url: str,
@@ -55,9 +54,7 @@ class APILogParser(LogParser):
         )
 
         try:
-
             with requests.Session() as session:
-
                 session.mount(
                     "http://",
                     HTTPAdapter(max_retries=retry_policy),
@@ -81,29 +78,21 @@ class APILogParser(LogParser):
                 payload = response.json()
 
         except requests.exceptions.JSONDecodeError:
-
-            result.fatal_error = (
-                "API response contains invalid JSON"
-            )
+            result.fatal_error = "API response contains invalid JSON"
 
             return
 
         except requests.RequestException as exc:
-
             result.fatal_error = f"API request failed: {exc}"
 
             return
 
         if not isinstance(payload, list):
-
-            result.fatal_error = (
-                "API response must contain a JSON array"
-            )
+            result.fatal_error = "API response must contain a JSON array"
 
             return
 
         for index, item in enumerate(payload, start=1):
-
             record = normalize_record(
                 item,
                 result,

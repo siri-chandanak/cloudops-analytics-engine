@@ -16,9 +16,7 @@ def required_text(raw: dict, key: str) -> str:
 
 def record_from_mapping(raw: dict) -> LogRecord:
 
-    timestamp = datetime.fromisoformat(
-        required_text(raw, "timestamp")
-    )
+    timestamp = datetime.fromisoformat(required_text(raw, "timestamp"))
 
     if timestamp.utcoffset() is None:
         raise ValueError("Timestamp must include timezone")
@@ -36,7 +34,6 @@ def record_from_mapping(raw: dict) -> LogRecord:
     error_code = raw.get("error_code")
 
     if error_code is not None:
-
         if not isinstance(error_code, str):
             raise ValueError("error_code must be a string")
 
@@ -60,7 +57,6 @@ def normalize_record(
 ) -> LogRecord | None:
 
     try:
-
         if not isinstance(raw, dict):
             raise ValueError("Expected a record object")
 
@@ -70,7 +66,6 @@ def normalize_record(
         return record_from_mapping(raw)
 
     except (ValueError, OverflowError) as exc:
-
         result.reject(f"{location}: {exc}")
 
         return None

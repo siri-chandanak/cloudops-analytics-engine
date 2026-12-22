@@ -1,11 +1,10 @@
 import pytest
 
-from scripts.generate_telemetry import write_dataset
-
 from cloudops_analytics_engine.metrics import MetricsCollector
 from cloudops_analytics_engine.parsers.file_parsers import (
     create_parser,
 )
+from scripts.generate_telemetry import write_dataset
 
 
 @pytest.mark.parametrize(

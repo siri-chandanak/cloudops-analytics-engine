@@ -1,39 +1,34 @@
 import argparse
+import logging
 import math
 import sys
-import logging
-
-from cloudops_analytics_engine.config import Settings
 from datetime import datetime, timezone
 from pathlib import Path
 
 from cloudops_analytics_engine.analytics import AdvancedAnalytics
 from cloudops_analytics_engine.charts import ChartGenerator
+from cloudops_analytics_engine.config import Settings
 from cloudops_analytics_engine.filters import filter_records
 from cloudops_analytics_engine.metrics import MetricsCollector
+from cloudops_analytics_engine.parsers.api_parser import APILogParser
+from cloudops_analytics_engine.parsers.file_parsers import create_parser
 from cloudops_analytics_engine.reporting import (
     ReportGenerator,
     generate_advanced_report,
 )
-from cloudops_analytics_engine.parsers.api_parser import APILogParser
-from cloudops_analytics_engine.parsers.file_parsers import create_parser
 
 logger = logging.getLogger(__name__)
+
 
 def nonnegative_float(value: str) -> float:
 
     try:
         number = float(value)
     except ValueError as exc:
-        raise argparse.ArgumentTypeError(
-            "Expected a numeric value"
-        ) from exc
+        raise argparse.ArgumentTypeError("Expected a numeric value") from exc
 
     if not math.isfinite(number) or number < 0:
-
-        raise argparse.ArgumentTypeError(
-            "Value must be finite and nonnegative"
-        )
+        raise argparse.ArgumentTypeError("Value must be finite and nonnegative")
 
     return number
 
@@ -41,20 +36,13 @@ def nonnegative_float(value: str) -> float:
 def parse_timestamp(value: str) -> datetime:
 
     try:
-
         timestamp = datetime.fromisoformat(value)
 
     except ValueError as exc:
-
-        raise argparse.ArgumentTypeError(
-            "Expected an ISO 8601 timestamp"
-        ) from exc
+        raise argparse.ArgumentTypeError("Expected an ISO 8601 timestamp") from exc
 
     if timestamp.utcoffset() is None:
-
-        raise argparse.ArgumentTypeError(
-            "Timestamp must include a timezone"
-        )
+        raise argparse.ArgumentTypeError("Timestamp must include a timezone")
 
     return timestamp.astimezone(timezone.utc)
 
@@ -146,19 +134,13 @@ def main(argv: list[str] | None = None) -> int:
     argument_parser = build_parser()
     args = argument_parser.parse_args(argv)
 
-    if (
-        args.start is not None
-        and args.end is not None
-        and args.start >= args.end
-    ):
+    if args.start is not None and args.end is not None and args.start >= args.end:
         argument_parser.error("--start must precede --end")
 
     try:
-
         settings = Settings.from_env()
 
     except ValueError as exc:
-
         print(f"Configuration error: {exc}", file=sys.stderr)
 
         return 2
@@ -172,9 +154,7 @@ def main(argv: list[str] | None = None) -> int:
     output_dir = args.output_dir or settings.output_dir
 
     try:
-
         if args.source.startswith(("http://", "https://")):
-
             parser = APILogParser(
                 args.source,
                 connect_timeout=settings.api_connect_timeout,
@@ -183,11 +163,9 @@ def main(argv: list[str] | None = None) -> int:
             )
 
         else:
-
             parser = create_parser(Path(args.source))
 
     except ValueError as exc:
-
         # print(f"Error: {exc}", file=sys.stderr)
         logger.error("Invalid source: %s", exc)
 
@@ -195,9 +173,7 @@ def main(argv: list[str] | None = None) -> int:
 
     logger.info(
         "Processing telemetry from %s",
-        "REST API"
-        if args.source.startswith(("http://", "https://"))
-        else "local file",
+        "REST API" if args.source.startswith(("http://", "https://")) else "local file",
     )
 
     result = parser.parse()
@@ -222,7 +198,6 @@ def main(argv: list[str] | None = None) -> int:
         logger.warning("%s", issue)
 
     if result.rejected_records > len(result.issues):
-
         logger.warning(
             "%d additional rejected-record messages omitted",
             result.rejected_records - len(result.issues),
@@ -230,7 +205,6 @@ def main(argv: list[str] | None = None) -> int:
 
     # Check source errors after consuming the generator
     if result.fatal_error:
-
         print(
             f"Source error: {result.fatal_error}",
             file=sys.stderr,
@@ -240,16 +214,12 @@ def main(argv: list[str] | None = None) -> int:
 
     report = ReportGenerator().generate(metrics)
 
-    report += (
-        f"\n\nRejected records (entire source): "
-        f"{result.rejected_records}"
-    )
+    report += f"\n\nRejected records (entire source): {result.rejected_records}"
 
     # Generate advanced analytics if requested
     analytics = None
 
     if advanced:
-
         logger.info("Calculating advanced analytics")
 
         analytics = AdvancedAnalytics().analyze(records)
@@ -259,9 +229,7 @@ def main(argv: list[str] | None = None) -> int:
     print(report)
 
     try:
-
         if args.save_report:
-
             report_dir = output_dir / "reports"
 
             report_dir.mkdir(
@@ -279,7 +247,6 @@ def main(argv: list[str] | None = None) -> int:
             print(f"\nReport saved: {report_path}")
 
         if args.charts and analytics is not None:
-
             logger.info("Generating analytics charts")
 
             paths = ChartGenerator().generate(
@@ -294,15 +261,13 @@ def main(argv: list[str] | None = None) -> int:
                 logger.info("Chart generated: %s", path)
 
     except OSError as exc:
-
         # print(f"Output error: {exc}", file=sys.stderr)
         logger.error("Output error: %s", exc)
 
         return 1
 
     logger.info(
-        "Analytics completed: %d selected requests, "
-        "%d rejected records",
+        "Analytics completed: %d selected requests, %d rejected records",
         metrics.total_requests,
         result.rejected_records,
     )

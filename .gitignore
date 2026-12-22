@@ -1,10 +1,23 @@
+# Environment
 .venv/
-.vscode/
+venv/
+.env
+
+# Python
 __pycache__/
 *.pyc
-.env
+*.pyo
+
+# Testing and linting
 .pytest_cache/
 .ruff_cache/
-data/generated/
 .coverage
 htmlcov/
+
+# Packaging
+build/
+dist/
+*.egg-info/
+
+# Large generated datasets
+data/generated/

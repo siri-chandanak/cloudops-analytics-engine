@@ -36,16 +36,17 @@ def sample_payload(sample_records) -> list[dict]:
     payload = []
 
     for record in sample_records:
-
         row = asdict(record)
 
         row["timestamp"] = record.timestamp.isoformat()
 
         payload.append(row)
 
-    payload.append({
-        **payload[1],
-        "status_code": "INVALID",
-    })
+    payload.append(
+        {
+            **payload[1],
+            "status_code": "INVALID",
+        }
+    )
 
     return payload

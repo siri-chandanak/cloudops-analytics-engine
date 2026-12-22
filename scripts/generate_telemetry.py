@@ -4,11 +4,9 @@ import json
 import math
 import random
 import sys
-
 from collections.abc import Iterator
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-
 
 FIELDS = (
     "timestamp",
@@ -37,7 +35,6 @@ def generate_records(
 ) -> Iterator[dict]:
 
     if valid_count < 0 or corrupt_count < 0:
-
         raise ValueError("Record counts cannot be negative")
 
     rng = random.Random(seed)
@@ -53,42 +50,32 @@ def generate_records(
         tzinfo=timezone.utc,
     )
 
-    corrupt_indices = set(
-        rng.sample(range(total), corrupt_count)
-    )
+    corrupt_indices = set(rng.sample(range(total), corrupt_count))
 
     for index in range(total):
-
-        service, method, endpoint, base_latency = rng.choice(
-            SERVICES
-        )
+        service, method, endpoint, base_latency = rng.choice(SERVICES)
 
         probability = rng.random()
 
         error_code = None
 
         if probability < 0.02:
-
             status_code = 503
             error_code = "SERVICE_UNAVAILABLE"
 
         elif probability < 0.05:
-
             status_code = 500
             error_code = "DATABASE_TIMEOUT"
 
         elif probability < 0.08:
-
             status_code = 404
             error_code = "NOT_FOUND"
 
         elif probability < 0.10:
-
             status_code = 401
             error_code = "AUTH_FAILURE"
 
         else:
-
             status_code = 201 if method == "POST" else 200
 
         latency = rng.lognormvariate(
@@ -97,17 +84,12 @@ def generate_records(
         )
 
         if status_code >= 500:
-
             latency *= 2.5
 
-        timestamp = start_time + timedelta(
-            milliseconds=index * 250
-        )
+        timestamp = start_time + timedelta(milliseconds=index * 250)
 
         row = {
-            "timestamp": timestamp.isoformat().replace(
-                "+00:00", "Z"
-            ),
+            "timestamp": timestamp.isoformat().replace("+00:00", "Z"),
             "service": service,
             "method": method,
             "endpoint": endpoint,
@@ -117,19 +99,15 @@ def generate_records(
         }
 
         if index in corrupt_indices:
-
             corruption_type = index % 3
 
             if corruption_type == 0:
-
                 row["status_code"] = "INVALID"
 
             elif corruption_type == 1:
-
                 row["latency_ms"] = -10
 
             else:
-
                 row["timestamp"] = "INVALID_TIMESTAMP"
 
         yield row
@@ -145,13 +123,9 @@ def write_dataset(
     extension = path.suffix.lower()
 
     if extension not in {".csv", ".jsonl"}:
-
-        raise ValueError(
-            "Synthetic datasets must use .csv or .jsonl"
-        )
+        raise ValueError("Synthetic datasets must use .csv or .jsonl")
 
     if valid_count < 0 or corrupt_count < 0:
-
         raise ValueError("Record counts cannot be negative")
 
     path.parent.mkdir(
@@ -170,9 +144,7 @@ def write_dataset(
         encoding="utf-8",
         newline="",
     ) as file:
-
         if extension == ".csv":
-
             writer = csv.DictWriter(
                 file,
                 fieldnames=FIELDS,
@@ -183,14 +155,13 @@ def write_dataset(
             writer.writerows(records)
 
         else:
-
             for record in records:
-
                 file.write(
                     json.dumps(
                         record,
                         separators=(",", ":"),
-                    ) + "\n"
+                    )
+                    + "\n"
                 )
 
 
@@ -199,15 +170,10 @@ def nonnegative_int(value: str) -> int:
     try:
         number = int(value)
     except ValueError as exc:
-        raise argparse.ArgumentTypeError(
-            "Expected an integer"
-        ) from exc
+        raise argparse.ArgumentTypeError("Expected an integer") from exc
 
     if number < 0:
-
-        raise argparse.ArgumentTypeError(
-            "Value cannot be negative"
-        )
+        raise argparse.ArgumentTypeError("Value cannot be negative")
 
     return number
 
@@ -247,7 +213,6 @@ def main() -> int:
     args = parser.parse_args()
 
     try:
-
         write_dataset(
             args.output,
             args.records,
@@ -256,7 +221,6 @@ def main() -> int:
         )
 
     except (ValueError, OSError) as exc:
-
         print(f"Generation failed: {exc}", file=sys.stderr)
 
         return 1

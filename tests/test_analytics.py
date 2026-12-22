@@ -8,11 +8,13 @@ def test_latency_percentiles(sample_records):
 
     result = AdvancedAnalytics().analyze(sample_records)
 
-    assert result.latency_percentiles == pytest.approx({
-        "P50": 535.0,
-        "P95": 908.5,
-        "P99": 941.7,
-    })
+    assert result.latency_percentiles == pytest.approx(
+        {
+            "P50": 535.0,
+            "P95": 908.5,
+            "P99": 941.7,
+        }
+    )
 
 
 def test_service_summary(sample_records):
@@ -23,18 +25,14 @@ def test_service_summary(sample_records):
 
     assert summary.loc["orders-service", "requests"] == 1
 
-    assert summary.loc[
-        "orders-service", "error_rate_pct"
-    ] == pytest.approx(100.0)
+    assert summary.loc["orders-service", "error_rate_pct"] == pytest.approx(100.0)
 
 
 def test_error_frequency(sample_records):
 
     result = AdvancedAnalytics().analyze(sample_records)
 
-    assert result.error_frequency.iloc[0]["error_label"] == (
-        "DATABASE_TIMEOUT"
-    )
+    assert result.error_frequency.iloc[0]["error_label"] == ("DATABASE_TIMEOUT")
 
     assert result.error_frequency.iloc[0]["count"] == 1
 
@@ -61,7 +59,6 @@ def test_chart_generation(tmp_path, sample_records):
     assert len(paths) == 3
 
     for path in paths:
-
         assert path.exists()
         assert path.stat().st_size > 0
 
