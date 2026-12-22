@@ -22,6 +22,7 @@ dependencies = [
     "psycopg[binary]>=3.2,<4",
     "alembic>=1.14,<2",
     "confluent-kafka>=2.7,<3",
+    "httpx2",
 ]
 
 [project.optional-dependencies]
