@@ -1,0 +1,17 @@
+services:
+  jobs-worker:
+    build: .
+
+    command:
+      - python
+      - -m
+      - cloudops_analytics_engine.jobs_worker
+
+    environment:
+      CLOUDOPS_DATABASE_URL: postgresql+psycopg://cloudops:cloudops-local-only@postgres:5432/cloudops
+
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+    restart: on-failure

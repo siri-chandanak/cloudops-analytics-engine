@@ -16,3 +16,4 @@ dist/
 data/
 output/
 tests/
+migrations/README

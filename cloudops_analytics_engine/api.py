@@ -1,4 +1,5 @@
 from dataclasses import asdict
+from uuid import UUID
 
 from confluent_kafka import KafkaException
 from fastapi import FastAPI, HTTPException, Query, Response
@@ -7,6 +8,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from cloudops_analytics_engine.analytics import AdvancedAnalytics
 from cloudops_analytics_engine.cache import cached_summary
 from cloudops_analytics_engine.db import get_session_factory
+from cloudops_analytics_engine.jobs import create_job, get_job
 from cloudops_analytics_engine.kafka_client import (
     TELEMETRY_TOPIC,
     publish_messages,
@@ -16,7 +18,11 @@ from cloudops_analytics_engine.repository import (
     get_revision,
     insert_events,
 )
-from cloudops_analytics_engine.schemas import AnalyticsRequest, TelemetryBatch
+from cloudops_analytics_engine.schemas import (
+    AnalyticsRequest,
+    SummaryJobRequest,
+    TelemetryBatch,
+)
 
 app = FastAPI(
     title="CloudOps Analytics Engine",
@@ -146,3 +152,58 @@ def publish_telemetry(payload: TelemetryBatch) -> dict:
         "published": published,
         "status": "accepted",
     }
+
+
+@app.post("/v1/jobs/summary", status_code=202)
+def submit_summary_job(
+    payload: SummaryJobRequest,
+) -> dict:
+
+    try:
+        factory = get_session_factory()
+
+        with factory.begin() as session:
+            job_id = create_job(
+                session,
+                owner="local-demo",
+                service=payload.service,
+            )
+
+    except (SQLAlchemyError, RuntimeError) as exc:
+        raise HTTPException(
+            status_code=503,
+            detail="Job submission unavailable",
+        ) from exc
+
+    return {
+        "job_id": str(job_id),
+        "status": "queued",
+    }
+
+
+@app.get("/v1/jobs/{job_id}")
+def job_status(job_id: UUID) -> dict:
+
+    try:
+        factory = get_session_factory()
+
+        with factory() as session:
+            job = get_job(
+                session,
+                job_id,
+                owner="local-demo",
+            )
+
+    except (SQLAlchemyError, RuntimeError) as exc:
+        raise HTTPException(
+            status_code=503,
+            detail="Job storage unavailable",
+        ) from exc
+
+    if job is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Job not found",
+        )
+
+    return job
