@@ -1,0 +1,25 @@
+services:
+  redis:
+    image: redis:7.4-alpine
+
+    command:
+      - redis-server
+      - --maxmemory
+      - 128mb
+      - --maxmemory-policy
+      - allkeys-lru
+      - --save
+      - ""
+      - --appendonly
+      - "no"
+
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    environment:
+      CLOUDOPS_REDIS_URL: redis://redis:6379/0
+      CLOUDOPS_CACHE_TTL_SECONDS: "60"

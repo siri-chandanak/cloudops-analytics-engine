@@ -1,10 +1,11 @@
 from dataclasses import asdict
 
 from confluent_kafka import KafkaException
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Response
 from sqlalchemy.exc import SQLAlchemyError
 
 from cloudops_analytics_engine.analytics import AdvancedAnalytics
+from cloudops_analytics_engine.cache import cached_summary
 from cloudops_analytics_engine.db import get_session_factory
 from cloudops_analytics_engine.kafka_client import (
     TELEMETRY_TOPIC,
@@ -13,7 +14,6 @@ from cloudops_analytics_engine.kafka_client import (
 from cloudops_analytics_engine.metrics import MetricsCollector
 from cloudops_analytics_engine.repository import (
     get_revision,
-    get_summary,
     insert_events,
 )
 from cloudops_analytics_engine.schemas import AnalyticsRequest, TelemetryBatch
@@ -93,6 +93,7 @@ def ingest_telemetry(payload: TelemetryBatch) -> dict:
 
 @app.get("/v1/telemetry/summary")
 def telemetry_summary(
+    response: Response,
     service: str | None = Query(
         default=None,
         min_length=1,
@@ -101,10 +102,11 @@ def telemetry_summary(
 ) -> dict:
 
     try:
-        factory = get_session_factory()
+        summary, cache_status = cached_summary(service)
 
-        with factory() as session:
-            return get_summary(session, service)
+        response.headers["X-Cache"] = cache_status
+
+        return summary
 
     except (SQLAlchemyError, RuntimeError) as exc:
         raise HTTPException(
