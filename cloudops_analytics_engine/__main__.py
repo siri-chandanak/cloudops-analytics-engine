@@ -2,8 +2,12 @@ import sys
 
 from pathlib import Path
 
+from cloudops_analytics_engine.analytics import AdvancedAnalytics
 from cloudops_analytics_engine.metrics import MetricsCollector
-from cloudops_analytics_engine.reporting import ReportGenerator
+from cloudops_analytics_engine.reporting import (
+    ReportGenerator,
+    generate_advanced_report,
+)
 from cloudops_analytics_engine.parsers.api_parser import APILogParser
 from cloudops_analytics_engine.parsers.file_parsers import (
     create_parser,
@@ -12,16 +16,22 @@ from cloudops_analytics_engine.parsers.file_parsers import (
 
 def main() -> int:
 
-    if len(sys.argv) != 2:
+    args = sys.argv[1:]
+
+    if len(args) not in (1, 2) or (
+        len(args) == 2 and args[1] != "--analytics"
+    ):
 
         print(
-            "Usage: python -m cloudops_analytics_engine <file>",
+            "Usage: python -m cloudops_analytics_engine "
+            "<file-or-url> [--analytics]",
             file=sys.stderr,
         )
 
         return 2
 
-    source = sys.argv[1]
+    source = args[0]
+    mode = args[1] if len(args) == 2 else None
 
     try:
 
@@ -41,26 +51,35 @@ def main() -> int:
 
     result = parser.parse()
 
-    collector = MetricsCollector()
-    metrics = collector.collect(result.records)
+    records = (
+        list(result.records)
+        if mode is not None
+        else result.records
+    )
+
+    metrics = MetricsCollector().collect(records)
 
     for issue in result.issues:
-
         print(f"Warning: {issue}", file=sys.stderr)
 
     if result.fatal_error:
 
         print(
-            f"File error: {result.fatal_error}",
+            f"Source error: {result.fatal_error}",
             file=sys.stderr,
         )
 
         return 1
 
-    generator = ReportGenerator()
+    print(ReportGenerator().generate(metrics))
 
-    print(generator.generate(metrics))
     print(f"\nRejected records: {result.rejected_records}")
+
+    if mode is not None:
+
+        analytics = AdvancedAnalytics().analyze(records)
+
+        print(generate_advanced_report(analytics))
 
     return 0
 

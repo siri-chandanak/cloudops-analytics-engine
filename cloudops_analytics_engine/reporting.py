@@ -1,4 +1,5 @@
 from cloudops_analytics_engine.metrics import Metrics
+from cloudops_analytics_engine.analytics import AnalyticsResult
 
 
 class ReportGenerator:
@@ -33,3 +34,37 @@ class ReportGenerator:
             lines.append(f"{status}: {count}")
 
         return "\n".join(lines)
+
+def generate_advanced_report(result: AnalyticsResult) -> str:
+
+    lines = [
+        "",
+        "Advanced Analytics",
+        "------------------",
+        "",
+        "Latency percentiles:",
+    ]
+
+    for name, value in result.latency_percentiles.items():
+
+        formatted = (
+            f"{value:.2f} ms"
+            if value is not None
+            else "N/A"
+        )
+
+        lines.append(f"{name}: {formatted}")
+
+    lines.extend([
+        "",
+        "Service summary:",
+        result.service_summary.to_string(index=False),
+        "",
+        "Error frequency:",
+        result.error_frequency.to_string(index=False),
+        "",
+        "Minute-level summary:",
+        result.minute_summary.to_string(index=False),
+    ])
+
+    return "\n".join(lines)
