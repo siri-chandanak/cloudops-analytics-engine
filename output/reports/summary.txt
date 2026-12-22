@@ -1,0 +1,18 @@
+CloudOps Analytics Report
+-------------------------
+Total requests: 2
+Error responses: 1
+Server errors: 1
+Average latency: 535.00 ms
+Error rate: 50.00%
+Server error rate: 50.00%
+Unique services: 2
+
+Requests by service:
+api-gateway: 1
+orders-service: 1
+
+Errors by HTTP status:
+500: 1
+
+Rejected records (entire source): 1
