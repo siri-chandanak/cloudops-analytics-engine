@@ -1,4 +1,5 @@
 from datetime import timezone
+from uuid import UUID
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
@@ -59,6 +60,17 @@ class TelemetryInput(BaseModel):
 
 class AnalyticsRequest(BaseModel):
     records: list[TelemetryInput] = Field(
+        min_length=1,
+        max_length=1000,
+    )
+
+
+class TelemetryEvent(TelemetryInput):
+    event_id: UUID
+
+
+class TelemetryBatch(BaseModel):
+    records: list[TelemetryEvent] = Field(
         min_length=1,
         max_length=1000,
     )

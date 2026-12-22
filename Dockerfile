@@ -30,6 +30,10 @@ COPY --from=builder /opt/venv /opt/venv
 
 WORKDIR /app
 
+# Copy migration files into the runtime stage
+COPY alembic.ini /app/alembic.ini
+COPY migrations/ /app/migrations/
+
 USER cloudops
 
 CMD ["cloudops-analytics-engine", "--help"]

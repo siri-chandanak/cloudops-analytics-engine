@@ -1,0 +1,60 @@
+services:
+  postgres:
+    image: postgres:16
+
+    environment:
+      POSTGRES_DB: cloudops
+      POSTGRES_USER: cloudops
+      POSTGRES_PASSWORD: cloudops-local-only
+
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cloudops -d cloudops"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+
+  migrate:
+    build: .
+
+    environment:
+      CLOUDOPS_DATABASE_URL: postgresql+psycopg://cloudops:cloudops-local-only@postgres:5432/cloudops
+
+    command:
+      - alembic
+      - -c
+      - /app/alembic.ini
+      - upgrade
+      - head
+
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  api:
+    build: .
+
+    environment:
+      CLOUDOPS_DATABASE_URL: postgresql+psycopg://cloudops:cloudops-local-only@postgres:5432/cloudops
+
+    command:
+      - uvicorn
+      - cloudops_analytics_engine.api:app
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8080"
+
+    ports:
+      - "127.0.0.1:8080:8080"
+
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+    restart: on-failure
+
+volumes:
+  postgres-data:

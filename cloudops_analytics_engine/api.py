@@ -1,10 +1,17 @@
 from dataclasses import asdict
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException, Query
+from sqlalchemy.exc import SQLAlchemyError
 
 from cloudops_analytics_engine.analytics import AdvancedAnalytics
+from cloudops_analytics_engine.db import get_session_factory
 from cloudops_analytics_engine.metrics import MetricsCollector
-from cloudops_analytics_engine.schemas import AnalyticsRequest
+from cloudops_analytics_engine.repository import (
+    get_revision,
+    get_summary,
+    insert_events,
+)
+from cloudops_analytics_engine.schemas import AnalyticsRequest, TelemetryBatch
 
 app = FastAPI(
     title="CloudOps Analytics Engine",
@@ -34,3 +41,68 @@ def analyze_telemetry(payload: AnalyticsRequest) -> dict:
         "service_summary": (analytics.service_summary.to_dict(orient="records")),
         "error_frequency": (analytics.error_frequency.to_dict(orient="records")),
     }
+
+
+@app.get("/health/ready")
+def readiness() -> dict:
+
+    try:
+        factory = get_session_factory()
+
+        with factory() as session:
+            get_revision(session)
+
+    except (SQLAlchemyError, RuntimeError) as exc:
+        raise HTTPException(
+            status_code=503,
+            detail="Database is not ready",
+        ) from exc
+
+    return {"status": "ready"}
+
+
+@app.post("/v1/telemetry")
+def ingest_telemetry(payload: TelemetryBatch) -> dict:
+
+    try:
+        factory = get_session_factory()
+
+        with factory.begin() as session:
+            inserted = insert_events(
+                session,
+                payload.records,
+            )
+
+    except (SQLAlchemyError, RuntimeError) as exc:
+        raise HTTPException(
+            status_code=503,
+            detail="Telemetry storage unavailable",
+        ) from exc
+
+    return {
+        "received": len(payload.records),
+        "inserted": inserted,
+        "duplicates": len(payload.records) - inserted,
+    }
+
+
+@app.get("/v1/telemetry/summary")
+def telemetry_summary(
+    service: str | None = Query(
+        default=None,
+        min_length=1,
+        max_length=100,
+    ),
+) -> dict:
+
+    try:
+        factory = get_session_factory()
+
+        with factory() as session:
+            return get_summary(session, service)
+
+    except (SQLAlchemyError, RuntimeError) as exc:
+        raise HTTPException(
+            status_code=503,
+            detail="Telemetry storage unavailable",
+        ) from exc
