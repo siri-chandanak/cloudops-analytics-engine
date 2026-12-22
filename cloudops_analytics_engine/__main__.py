@@ -12,19 +12,21 @@ from cloudops_analytics_engine.parsers.api_parser import APILogParser
 from cloudops_analytics_engine.parsers.file_parsers import (
     create_parser,
 )
-
+from cloudops_analytics_engine.charts import ChartGenerator
 
 def main() -> int:
 
     args = sys.argv[1:]
 
     if len(args) not in (1, 2) or (
-        len(args) == 2 and args[1] != "--analytics"
+        len(args) == 2 and args[1] not in (
+            "--analytics",
+            "--charts",
+        )
     ):
-
         print(
             "Usage: python -m cloudops_analytics_engine "
-            "<file-or-url> [--analytics]",
+            "<file-or-url> [--analytics|--charts]",
             file=sys.stderr,
         )
 
@@ -80,6 +82,29 @@ def main() -> int:
         analytics = AdvancedAnalytics().analyze(records)
 
         print(generate_advanced_report(analytics))
+
+        if mode == "--charts":
+
+            try:
+
+                paths = ChartGenerator().generate(
+                    analytics,
+                    Path("output/charts"),
+                )
+
+            except OSError as exc:
+
+                print(
+                    f"Chart generation failed: {exc}",
+                    file=sys.stderr,
+                )
+
+                return 1
+
+            print("\nGenerated charts:")
+
+            for path in paths:
+                print(path)
 
     return 0
 
