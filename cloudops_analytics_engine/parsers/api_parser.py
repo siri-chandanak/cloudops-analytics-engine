@@ -16,9 +16,19 @@ from cloudops_analytics_engine.parsers.normalization import (
 
 class APILogParser(LogParser):
 
-    def __init__(self, url: str) -> None:
+    def __init__(
+        self,
+        url: str,
+        *,
+        connect_timeout: float = 3.0,
+        read_timeout: float = 10.0,
+        retries: int = 2,
+    ) -> None:
 
         self.url = url
+        self.connect_timeout = connect_timeout
+        self.read_timeout = read_timeout
+        self.retries = retries
 
     def parse(self) -> ParseResult:
 
@@ -34,10 +44,10 @@ class APILogParser(LogParser):
     ) -> Iterator[LogRecord]:
 
         retry_policy = Retry(
-            total=2,
-            connect=2,
-            read=2,
-            status=2,
+            total=self.retries,
+            connect=self.retries,
+            read=self.retries,
+            status=self.retries,
             backoff_factor=0.5,
             status_forcelist=(429, 500, 502, 503, 504),
             allowed_methods=frozenset({"GET"}),
@@ -60,7 +70,10 @@ class APILogParser(LogParser):
 
                 response = session.get(
                     self.url,
-                    timeout=(3, 10),
+                    timeout=(
+                        self.connect_timeout,
+                        self.read_timeout,
+                    ),
                 )
 
                 response.raise_for_status()

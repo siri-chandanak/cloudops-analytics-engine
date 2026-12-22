@@ -16,3 +16,25 @@ Errors by HTTP status:
 500: 1
 
 Rejected records (entire source): 1
+
+Advanced Analytics
+------------------
+
+Latency percentiles:
+P50: 535.00 ms
+P95: 908.50 ms
+P99: 941.70 ms
+
+Service summary:
+       service  requests  errors  average_latency_ms  p95_latency_ms  error_rate_pct
+   api-gateway         1       0               120.0           120.0             0.0
+orders-service         1       1               950.0           950.0           100.0
+
+Error frequency:
+     error_label  count
+DATABASE_TIMEOUT      1
+
+Minute-level summary:
+                   minute  requests  average_latency_ms  p95_latency_ms
+2026-12-21 10:00:00+00:00         1               120.0           120.0
+2026-12-21 10:01:00+00:00         1               950.0           950.0
