@@ -3,6 +3,8 @@ from collections.abc import Iterable
 
 from confluent_kafka import Producer
 
+from .observability import inject_kafka_trace_headers
+
 TELEMETRY_TOPIC = "cloudops.telemetry.v1"
 DLQ_TOPIC = "cloudops.telemetry.dlq"
 
@@ -44,11 +46,14 @@ def publish_messages(
         else:
             delivered += 1
 
+    headers = inject_kafka_trace_headers()
+
     for key, value in messages:
         producer.produce(
             topic,
             key=key,
             value=value,
+            headers=headers,
             on_delivery=on_delivery,
         )
 

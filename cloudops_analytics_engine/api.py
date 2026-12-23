@@ -3,6 +3,8 @@ from uuid import UUID
 
 from confluent_kafka import KafkaException
 from fastapi import FastAPI, HTTPException, Query, Response
+from opentelemetry import trace
+from opentelemetry.trace import SpanKind
 from sqlalchemy.exc import SQLAlchemyError
 
 from cloudops_analytics_engine.analytics import AdvancedAnalytics
@@ -22,6 +24,13 @@ from cloudops_analytics_engine.schemas import (
     AnalyticsRequest,
     SummaryJobRequest,
     TelemetryBatch,
+)
+
+from .observability import (
+    KAFKA_PUBLISHED,
+    configure_api,
+    record_cache_lookup,
+    record_ingestion,
 )
 
 app = FastAPI(
@@ -84,6 +93,12 @@ def ingest_telemetry(payload: TelemetryBatch) -> dict:
                 payload.records,
             )
 
+        record_ingestion(
+            source="direct",
+            received=len(payload.records),
+            inserted=inserted,
+        )
+
     except (SQLAlchemyError, RuntimeError) as exc:
         raise HTTPException(
             status_code=503,
@@ -108,7 +123,19 @@ def telemetry_summary(
 ) -> dict:
 
     try:
-        summary, cache_status = cached_summary(service)
+        tracer = trace.get_tracer(__name__)
+
+        with tracer.start_as_current_span(
+            "telemetry.summary",
+        ) as span:
+            summary, cache_status = cached_summary(service)
+
+            span.set_attribute(
+                "cloudops.cache.status",
+                cache_status,
+            )
+
+        record_cache_lookup(cache_status)
 
         response.headers["X-Cache"] = cache_status
 
@@ -133,10 +160,33 @@ def publish_telemetry(payload: TelemetryBatch) -> dict:
     )
 
     try:
-        published = publish_messages(
-            TELEMETRY_TOPIC,
-            messages,
-        )
+        tracer = trace.get_tracer(__name__)
+
+        with tracer.start_as_current_span(
+            "kafka.publish",
+            kind=SpanKind.PRODUCER,
+        ) as span:
+            span.set_attribute(
+                "messaging.system",
+                "kafka",
+            )
+
+            span.set_attribute(
+                "messaging.destination.name",
+                TELEMETRY_TOPIC,
+            )
+
+            delivered = publish_messages(
+                TELEMETRY_TOPIC,
+                messages,
+            )
+
+            span.set_attribute(
+                "cloudops.messages.delivered",
+                delivered,
+            )
+
+        KAFKA_PUBLISHED.inc(delivered)
 
     except (
         KafkaException,
@@ -149,8 +199,9 @@ def publish_telemetry(payload: TelemetryBatch) -> dict:
         ) from exc
 
     return {
-        "published": published,
-        "status": "accepted",
+        "received": len(payload.records),
+        "published": delivered,
+        "topic": TELEMETRY_TOPIC,
     }
 
 
@@ -207,3 +258,6 @@ def job_status(job_id: UUID) -> dict:
         )
 
     return job
+
+
+configure_api(app)
