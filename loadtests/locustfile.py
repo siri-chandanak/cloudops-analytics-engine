@@ -11,12 +11,9 @@ from locust.exception import StopUser
 
 from cloudops_analytics_engine.schemas import TelemetryEvent
 
-
 logger = logging.getLogger(__name__)
 
-BATCH_SIZE = int(
-    os.getenv("CLOUDOPS_LOADTEST_BATCH_SIZE", "10")
-)
+BATCH_SIZE = int(os.getenv("CLOUDOPS_LOADTEST_BATCH_SIZE", "10"))
 
 SERVICE = "loadtest-api-gateway"
 
@@ -28,21 +25,19 @@ JOB_TIMEOUT_SECONDS = 60
 # --------------------------------------------------
 
 if not 1 <= BATCH_SIZE <= 100:
-    raise ValueError(
-        "Load-test batch size must be between 1 and 100"
-    )
+    raise ValueError("Load-test batch size must be between 1 and 100")
 
 
 # --------------------------------------------------
 # Generate synthetic telemetry
 # --------------------------------------------------
 
+
 def make_batch() -> dict:
 
     records = []
 
     for index in range(BATCH_SIZE):
-
         records.append(
             {
                 "event_id": str(uuid4()),
@@ -50,9 +45,7 @@ def make_batch() -> dict:
                 "service": SERVICE,
                 "method": "GET",
                 "endpoint": f"/api/resource/{index % 5}",
-                "status_code": (
-                    500 if index % 10 == 9 else 200
-                ),
+                "status_code": (500 if index % 10 == 9 else 200),
                 "latency_ms": 40 + (index * 17) % 960,
             }
         )
@@ -65,22 +58,19 @@ def make_batch() -> dict:
 # Validate one example against the real application schema.
 # This fails early if your telemetry contract differs.
 
-TelemetryEvent.model_validate(
-    make_batch()["records"][0]
-)
+TelemetryEvent.model_validate(make_batch()["records"][0])
 
 
 # --------------------------------------------------
 # Validate HTTP response
 # --------------------------------------------------
 
+
 def checked_response(response, expected_status):
 
     if response.status_code != expected_status:
-
         response.failure(
-            f"Expected HTTP {expected_status}, "
-            f"received {response.status_code}"
+            f"Expected HTTP {expected_status}, received {response.status_code}"
         )
 
         return None
@@ -89,13 +79,11 @@ def checked_response(response, expected_status):
         body = response.json()
 
     except ValueError:
-
         response.failure("Response was not valid JSON")
 
         return None
 
     if not isinstance(body, dict):
-
         response.failure("Expected a JSON object")
 
         return None
@@ -107,8 +95,8 @@ def checked_response(response, expected_status):
 # Common authenticated virtual user
 # --------------------------------------------------
 
-class CloudOpsUser(HttpUser):
 
+class CloudOpsUser(HttpUser):
     abstract = True
 
     host = "http://127.0.0.1:8080"
@@ -127,16 +115,13 @@ class CloudOpsUser(HttpUser):
             "127.0.0.1",
             "::1",
         }:
-            logger.error(
-                "Load testing is restricted to localhost"
-            )
+            logger.error("Load testing is restricted to localhost")
 
             raise StopUser()
 
         api_key = os.getenv(self.key_env)
 
         if not api_key:
-
             logger.error(
                 "Required API key variable is missing: %s",
                 self.key_env,
@@ -155,8 +140,8 @@ class CloudOpsUser(HttpUser):
 # Writer virtual users
 # --------------------------------------------------
 
-class WriterUser(CloudOpsUser):
 
+class WriterUser(CloudOpsUser):
     weight = 1
 
     key_env = "CLOUDOPS_LOADTEST_WRITER_KEY"
@@ -174,17 +159,13 @@ class WriterUser(CloudOpsUser):
             timeout=30,
             catch_response=True,
         ) as response:
-
             body = checked_response(response, 200)
 
             if body is None:
                 return
 
             if body.get("inserted") != BATCH_SIZE:
-
-                response.failure(
-                    "Not all unique records were inserted"
-                )
+                response.failure("Not all unique records were inserted")
 
     @tag("kafka")
     @task(2)
@@ -199,25 +180,21 @@ class WriterUser(CloudOpsUser):
             timeout=30,
             catch_response=True,
         ) as response:
-
             body = checked_response(response, 202)
 
             if body is None:
                 return
 
             if body.get("published") != BATCH_SIZE:
-
-                response.failure(
-                    "Not all messages were published"
-                )
+                response.failure("Not all messages were published")
 
 
 # --------------------------------------------------
 # Analyst virtual users
 # --------------------------------------------------
 
-class AnalystUser(CloudOpsUser):
 
+class AnalystUser(CloudOpsUser):
     weight = 1
 
     key_env = "CLOUDOPS_LOADTEST_ANALYST_KEY"
@@ -234,25 +211,21 @@ class AnalystUser(CloudOpsUser):
             timeout=30,
             catch_response=True,
         ) as response:
-
             body = checked_response(response, 200)
 
             if body is None:
                 return
 
             if "total_requests" not in body:
-
-                response.failure(
-                    "Telemetry summary is incomplete"
-                )
+                response.failure("Telemetry summary is incomplete")
 
 
 # --------------------------------------------------
 # Background analytics job users
 # --------------------------------------------------
 
-class JobsUser(CloudOpsUser):
 
+class JobsUser(CloudOpsUser):
     key_env = "CLOUDOPS_LOADTEST_ANALYST_KEY"
 
     wait_time = between(5, 10)
@@ -266,17 +239,11 @@ class JobsUser(CloudOpsUser):
         self.environment.events.request.fire(
             request_type="JOB",
             name="Summary job end-to-end",
-            response_time=(
-                perf_counter() - started
-            ) * 1000,
+            response_time=(perf_counter() - started) * 1000,
             response_length=0,
             response=None,
             context={},
-            exception=(
-                RuntimeError(error)
-                if error is not None
-                else None
-            ),
+            exception=(RuntimeError(error) if error is not None else None),
         )
 
     @task
@@ -296,21 +263,15 @@ class JobsUser(CloudOpsUser):
             timeout=15,
             catch_response=True,
         ) as response:
-
             body = checked_response(response, 202)
 
             if body is not None:
-
                 job_id = body.get("job_id")
 
                 if not job_id:
-
-                    response.failure(
-                        "Job ID missing from response"
-                    )
+                    response.failure("Job ID missing from response")
 
         if not job_id:
-
             self.record_job_result(
                 started,
                 "Job submission failed",
@@ -318,13 +279,10 @@ class JobsUser(CloudOpsUser):
 
             return
 
-        deadline = (
-            started + JOB_TIMEOUT_SECONDS
-        )
+        deadline = started + JOB_TIMEOUT_SECONDS
 
         # Poll until the job reaches a terminal state.
         while perf_counter() < deadline:
-
             sleep(1)
 
             with self.client.get(
@@ -333,11 +291,9 @@ class JobsUser(CloudOpsUser):
                 timeout=10,
                 catch_response=True,
             ) as response:
-
                 body = checked_response(response, 200)
 
                 if body is None:
-
                     self.record_job_result(
                         started,
                         "Job status request failed",
@@ -348,16 +304,12 @@ class JobsUser(CloudOpsUser):
                 status = body.get("status")
 
                 if status == "completed":
-
                     self.record_job_result(started)
 
                     return
 
                 if status == "failed":
-
-                    response.failure(
-                        "Analytics job failed"
-                    )
+                    response.failure("Analytics job failed")
 
                     self.record_job_result(
                         started,
