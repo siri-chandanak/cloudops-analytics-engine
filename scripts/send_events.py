@@ -1,5 +1,6 @@
 import argparse
 import json
+import os
 from pathlib import Path
 from uuid import NAMESPACE_URL, uuid5
 
@@ -44,9 +45,17 @@ def main():
 
     endpoint = "/v1/telemetry/publish" if args.mode == "kafka" else "/v1/telemetry"
 
+    api_key = os.getenv("CLOUDOPS_CLIENT_API_KEY")
+
+    if not api_key:
+        raise SystemExit("Set CLOUDOPS_CLIENT_API_KEY before sending telemetry")
+
     response = requests.post(
         f"http://127.0.0.1:8080{endpoint}",
         json={"records": records},
+        headers={
+            "X-API-Key": api_key,
+        },
         timeout=30,
     )
 

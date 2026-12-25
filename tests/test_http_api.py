@@ -1,5 +1,10 @@
+import hashlib
+import json
+
+import pytest
 from fastapi.testclient import TestClient
 
+from cloudops_analytics_engine import security
 from cloudops_analytics_engine.api import app
 
 client = TestClient(app)
@@ -36,3 +41,65 @@ def test_invalid_analytics_batch(sample_payload):
     )
 
     assert response.status_code == 422
+
+
+TEST_ANALYST_KEY = "test-http-analyst"
+TEST_WRITER_KEY = "test-http-writer"
+
+
+@pytest.fixture(autouse=True)
+def configure_api_authentication(monkeypatch):
+
+    configuration = {
+        "test-analyst": {
+            "sha256": hashlib.sha256(TEST_ANALYST_KEY.encode("utf-8")).hexdigest(),
+            "scopes": ["analytics"],
+        },
+        "test-writer": {
+            "sha256": hashlib.sha256(TEST_WRITER_KEY.encode("utf-8")).hexdigest(),
+            "scopes": ["ingest"],
+        },
+    }
+
+    monkeypatch.setenv(
+        "CLOUDOPS_API_KEYS_JSON",
+        json.dumps(configuration),
+    )
+
+    security.load_principals.cache_clear()
+
+    monkeypatch.setattr(
+        security,
+        "enforce_rate_limit",
+        lambda name, scope: None,
+    )
+
+    client.headers["X-API-Key"] = TEST_ANALYST_KEY
+
+    yield
+
+    client.headers.pop("X-API-Key", None)
+
+    security.load_principals.cache_clear()
+
+
+def test_summary_requires_api_key():
+
+    response = client.get(
+        "/v1/telemetry/summary",
+        headers={"X-API-Key": ""},
+    )
+
+    assert response.status_code == 401
+
+
+def test_writer_cannot_access_summary():
+
+    response = client.get(
+        "/v1/telemetry/summary",
+        headers={
+            "X-API-Key": TEST_WRITER_KEY,
+        },
+    )
+
+    assert response.status_code == 403

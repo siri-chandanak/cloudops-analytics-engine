@@ -1,0 +1,36 @@
+services:
+  rate-limit-redis:
+    image: redis:7.4-alpine
+
+    command:
+      - redis-server
+      - --maxmemory
+      - 64mb
+      - --maxmemory-policy
+      - noeviction
+      - --save
+      - ""
+      - --appendonly
+      - "no"
+
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+
+    restart: unless-stopped
+
+  api:
+    environment:
+      CLOUDOPS_API_KEYS_JSON: "${CLOUDOPS_API_KEYS_JSON:?Configure API keys in .env}"
+
+      CLOUDOPS_RATE_LIMIT_REDIS_URL: redis://rate-limit-redis:6379/0
+
+      CLOUDOPS_RATE_LIMIT_INGEST: "${CLOUDOPS_RATE_LIMIT_INGEST:-120}"
+
+      CLOUDOPS_RATE_LIMIT_ANALYTICS: "${CLOUDOPS_RATE_LIMIT_ANALYTICS:-60}"
+
+    depends_on:
+      rate-limit-redis:
+        condition: service_healthy

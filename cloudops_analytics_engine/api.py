@@ -1,8 +1,9 @@
 from dataclasses import asdict
+from typing import Annotated
 from uuid import UUID
 
 from confluent_kafka import KafkaException
-from fastapi import FastAPI, HTTPException, Query, Response
+from fastapi import Depends, FastAPI, HTTPException, Query, Response
 from opentelemetry import trace
 from opentelemetry.trace import SpanKind
 from sqlalchemy.exc import SQLAlchemyError
@@ -16,6 +17,12 @@ from cloudops_analytics_engine.kafka_client import (
     publish_messages,
 )
 from cloudops_analytics_engine.metrics import MetricsCollector
+from cloudops_analytics_engine.observability import (
+    KAFKA_PUBLISHED,
+    configure_api,
+    record_cache_lookup,
+    record_ingestion,
+)
 from cloudops_analytics_engine.repository import (
     get_revision,
     insert_events,
@@ -25,42 +32,41 @@ from cloudops_analytics_engine.schemas import (
     SummaryJobRequest,
     TelemetryBatch,
 )
-
-from .observability import (
-    KAFKA_PUBLISHED,
-    configure_api,
-    record_cache_lookup,
-    record_ingestion,
+from cloudops_analytics_engine.security import (
+    Principal,
+    require_scope,
 )
 
 app = FastAPI(
     title="CloudOps Analytics Engine",
-    version="3.0.0-dev",
-    description="Cloud telemetry ingestion and analytics API",
+    version="3.1.0-dev",
+    description="Secure cloud telemetry ingestion and analytics API",
 )
+
+
+# --------------------------------------------------
+# Security dependencies
+# --------------------------------------------------
+
+require_ingestion = require_scope("ingest")
+
+require_analytics = require_scope("analytics")
+
+AnalyticsPrincipal = Annotated[
+    Principal,
+    Depends(require_analytics),
+]
+
+
+# --------------------------------------------------
+# Health endpoints
+# --------------------------------------------------
 
 
 @app.get("/health/live")
 def liveness() -> dict:
 
     return {"status": "ok"}
-
-
-@app.post("/v1/analytics")
-def analyze_telemetry(payload: AnalyticsRequest) -> dict:
-
-    records = [item.to_record() for item in payload.records]
-
-    metrics = MetricsCollector().collect(records)
-
-    analytics = AdvancedAnalytics().analyze(records)
-
-    return {
-        "metrics": asdict(metrics),
-        "latency_percentiles": analytics.latency_percentiles,
-        "service_summary": (analytics.service_summary.to_dict(orient="records")),
-        "error_frequency": (analytics.error_frequency.to_dict(orient="records")),
-    }
 
 
 @app.get("/health/ready")
@@ -81,8 +87,49 @@ def readiness() -> dict:
     return {"status": "ready"}
 
 
-@app.post("/v1/telemetry")
-def ingest_telemetry(payload: TelemetryBatch) -> dict:
+# --------------------------------------------------
+# In-memory analytics endpoint
+# --------------------------------------------------
+
+
+@app.post(
+    "/v1/analytics",
+    dependencies=[
+        Depends(require_analytics),
+    ],
+)
+def analyze_telemetry(
+    payload: AnalyticsRequest,
+) -> dict:
+
+    records = [item.to_record() for item in payload.records]
+
+    metrics = MetricsCollector().collect(records)
+
+    analytics = AdvancedAnalytics().analyze(records)
+
+    return {
+        "metrics": asdict(metrics),
+        "latency_percentiles": (analytics.latency_percentiles),
+        "service_summary": (analytics.service_summary.to_dict(orient="records")),
+        "error_frequency": (analytics.error_frequency.to_dict(orient="records")),
+    }
+
+
+# --------------------------------------------------
+# Direct telemetry ingestion
+# --------------------------------------------------
+
+
+@app.post(
+    "/v1/telemetry",
+    dependencies=[
+        Depends(require_ingestion),
+    ],
+)
+def ingest_telemetry(
+    payload: TelemetryBatch,
+) -> dict:
 
     try:
         factory = get_session_factory()
@@ -108,11 +155,21 @@ def ingest_telemetry(payload: TelemetryBatch) -> dict:
     return {
         "received": len(payload.records),
         "inserted": inserted,
-        "duplicates": len(payload.records) - inserted,
+        "duplicates": (len(payload.records) - inserted),
     }
 
 
-@app.get("/v1/telemetry/summary")
+# --------------------------------------------------
+# Telemetry summary
+# --------------------------------------------------
+
+
+@app.get(
+    "/v1/telemetry/summary",
+    dependencies=[
+        Depends(require_analytics),
+    ],
+)
 def telemetry_summary(
     response: Response,
     service: str | None = Query(
@@ -148,8 +205,21 @@ def telemetry_summary(
         ) from exc
 
 
-@app.post("/v1/telemetry/publish", status_code=202)
-def publish_telemetry(payload: TelemetryBatch) -> dict:
+# --------------------------------------------------
+# Kafka telemetry publishing
+# --------------------------------------------------
+
+
+@app.post(
+    "/v1/telemetry/publish",
+    status_code=202,
+    dependencies=[
+        Depends(require_ingestion),
+    ],
+)
+def publish_telemetry(
+    payload: TelemetryBatch,
+) -> dict:
 
     messages = (
         (
@@ -205,9 +275,18 @@ def publish_telemetry(payload: TelemetryBatch) -> dict:
     }
 
 
-@app.post("/v1/jobs/summary", status_code=202)
+# --------------------------------------------------
+# Submit analytics jobs
+# --------------------------------------------------
+
+
+@app.post(
+    "/v1/jobs/summary",
+    status_code=202,
+)
 def submit_summary_job(
     payload: SummaryJobRequest,
+    principal: AnalyticsPrincipal,
 ) -> dict:
 
     try:
@@ -216,7 +295,7 @@ def submit_summary_job(
         with factory.begin() as session:
             job_id = create_job(
                 session,
-                owner="local-demo",
+                owner=principal.name,
                 service=payload.service,
             )
 
@@ -232,8 +311,16 @@ def submit_summary_job(
     }
 
 
+# --------------------------------------------------
+# Retrieve jobs owned by authenticated principal
+# --------------------------------------------------
+
+
 @app.get("/v1/jobs/{job_id}")
-def job_status(job_id: UUID) -> dict:
+def job_status(
+    job_id: UUID,
+    principal: AnalyticsPrincipal,
+) -> dict:
 
     try:
         factory = get_session_factory()
@@ -242,7 +329,7 @@ def job_status(job_id: UUID) -> dict:
             job = get_job(
                 session,
                 job_id,
-                owner="local-demo",
+                owner=principal.name,
             )
 
     except (SQLAlchemyError, RuntimeError) as exc:
@@ -259,5 +346,9 @@ def job_status(job_id: UUID) -> dict:
 
     return job
 
+
+# --------------------------------------------------
+# Prometheus and OpenTelemetry
+# --------------------------------------------------
 
 configure_api(app)
