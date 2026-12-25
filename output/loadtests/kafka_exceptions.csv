@@ -1,0 +1,9 @@
+Count,Message,Traceback,Nodes
+10,No tasks defined on AnalystUser. Use the @task decorator or set the 'tasks' attribute of the User (or mark it as abstract = True if you only intend to subclass it),"  File ""C:\Users\ksiri\projects\cloudops-analytics-engine\.venv\Lib\site-packages\locust\user\task.py"", line 358, in run
+    self.schedule_task(self.get_next_task())
+                       ~~~~~~~~~~~~~~~~~~^^
+  File ""C:\Users\ksiri\projects\cloudops-analytics-engine\.venv\Lib\site-packages\locust\user\task.py"", line 502, in get_next_task
+    raise Exception(
+        f""No tasks defined on {self.user.__class__.__name__}{extra_message} Use the @task decorator or set the 'tasks' attribute of the User (or mark it as abstract = True if you only intend to subclass it)""
+    )
+",local

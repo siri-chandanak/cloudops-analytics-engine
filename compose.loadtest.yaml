@@ -1,0 +1,5 @@
+services:
+  api:
+    environment:
+      CLOUDOPS_RATE_LIMIT_INGEST: "6000"
+      CLOUDOPS_RATE_LIMIT_ANALYTICS: "6000"
