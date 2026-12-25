@@ -1,0 +1,189 @@
+apiVersion: apps/v1
+kind: Deployment
+
+metadata:
+  name: api
+
+spec:
+  replicas: 1
+
+  selector:
+    matchLabels:
+      app: cloudops-api
+
+  template:
+    metadata:
+      labels:
+        app: cloudops-api
+
+    spec:
+      containers:
+        - name: api
+          image: cloudops-engine:25
+          imagePullPolicy: IfNotPresent
+
+          command:
+            - uvicorn
+            - cloudops_analytics_engine.api:app
+            - --host
+            - "0.0.0.0"
+            - --port
+            - "8080"
+
+          ports:
+            - containerPort: 8080
+
+          envFrom:
+            - configMapRef:
+                name: cloudops-runtime
+
+            - secretRef:
+                name: api-env
+
+          startupProbe:
+            httpGet:
+              path: /health/live
+              port: 8080
+
+            periodSeconds: 5
+            failureThreshold: 30
+
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: 8080
+
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 3
+
+          livenessProbe:
+            httpGet:
+              path: /health/live
+              port: 8080
+
+            periodSeconds: 10
+            timeoutSeconds: 3
+
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+
+            limits:
+              cpu: "1"
+              memory: 512Mi
+
+---
+apiVersion: v1
+kind: Service
+
+metadata:
+  name: api
+
+spec:
+  type: ClusterIP
+
+  selector:
+    app: cloudops-api
+
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080
+
+---
+apiVersion: apps/v1
+kind: Deployment
+
+metadata:
+  name: worker
+
+spec:
+  replicas: 1
+
+  selector:
+    matchLabels:
+      app: kafka-worker
+
+  template:
+    metadata:
+      labels:
+        app: kafka-worker
+
+    spec:
+      terminationGracePeriodSeconds: 30
+
+      containers:
+        - name: worker
+          image: cloudops-engine:25
+          imagePullPolicy: IfNotPresent
+
+          command:
+            - python
+            - -m
+            - cloudops_analytics_engine.kafka_worker
+
+          envFrom:
+            - configMapRef:
+                name: cloudops-runtime
+
+            - secretRef:
+                name: worker-env
+
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+
+            limits:
+              memory: 256Mi
+
+---
+apiVersion: apps/v1
+kind: Deployment
+
+metadata:
+  name: jobs-worker
+
+spec:
+  replicas: 1
+
+  selector:
+    matchLabels:
+      app: jobs-worker
+
+  template:
+    metadata:
+      labels:
+        app: jobs-worker
+
+    spec:
+      terminationGracePeriodSeconds: 90
+
+      containers:
+        - name: jobs-worker
+          image: cloudops-engine:25
+          imagePullPolicy: IfNotPresent
+
+          command:
+            - python
+            - -m
+            - cloudops_analytics_engine.jobs_worker
+
+          envFrom:
+            - configMapRef:
+                name: cloudops-runtime
+
+            - secretRef:
+                name: jobs-worker-env
+
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+
+            limits:
+              memory: 256Mi
+
+              

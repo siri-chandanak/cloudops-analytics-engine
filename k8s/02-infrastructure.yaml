@@ -1,0 +1,354 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+spec:
+  clusterIP: None
+  selector:
+    app: postgres
+  ports:
+    - name: postgres
+      port: 5432
+
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres
+
+spec:
+  serviceName: postgres
+  replicas: 1
+
+  selector:
+    matchLabels:
+      app: postgres
+
+  template:
+    metadata:
+      labels:
+        app: postgres
+
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:16
+
+          ports:
+            - containerPort: 5432
+
+          envFrom:
+            - secretRef:
+                name: postgres-env
+
+          env:
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+
+          readinessProbe:
+            exec:
+              command:
+                - pg_isready
+                - -U
+                - cloudops
+                - -d
+                - cloudops
+
+            initialDelaySeconds: 5
+            periodSeconds: 5
+
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+
+          volumeMounts:
+            - name: postgres-data
+              mountPath: /var/lib/postgresql/data
+
+  volumeClaimTemplates:
+    - metadata:
+        name: postgres-data
+
+      spec:
+        accessModes:
+          - ReadWriteOnce
+
+        resources:
+          requests:
+            storage: 2Gi
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis
+spec:
+  selector:
+    app: redis
+  ports:
+    - port: 6379
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: redis
+
+spec:
+  replicas: 1
+
+  selector:
+    matchLabels:
+      app: redis
+
+  template:
+    metadata:
+      labels:
+        app: redis
+
+    spec:
+      containers:
+        - name: redis
+          image: redis:7.4-alpine
+
+          args:
+            - "--save"
+            - ""
+            - "--appendonly"
+            - "no"
+
+          ports:
+            - containerPort: 6379
+
+          envFrom:
+            - secretRef:
+                name: redis-env
+
+          readinessProbe:
+            exec:
+              command: ["redis-cli", "ping"]
+            periodSeconds: 5
+
+          resources:
+            requests:
+              cpu: 50m
+              memory: 32Mi
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: rate-limit-redis
+
+spec:
+  selector:
+    app: rate-limit-redis
+
+  ports:
+    - port: 6379
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: rate-limit-redis
+
+spec:
+  replicas: 1
+
+  selector:
+    matchLabels:
+      app: rate-limit-redis
+
+  template:
+    metadata:
+      labels:
+        app: rate-limit-redis
+
+    spec:
+      containers:
+        - name: redis
+          image: redis:7.4-alpine
+
+          args:
+            - "--save"
+            - ""
+            - "--appendonly"
+            - "no"
+
+          ports:
+            - containerPort: 6379
+
+          envFrom:
+            - secretRef:
+                name: rate-limit-redis-env
+
+          readinessProbe:
+            exec:
+              command: ["redis-cli", "ping"]
+            periodSeconds: 5
+
+          resources:
+            requests:
+              cpu: 50m
+              memory: 32Mi
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: kafka
+
+spec:
+  clusterIP: None
+  publishNotReadyAddresses: true
+
+  selector:
+    app: kafka
+
+  ports:
+    - name: broker
+      port: 9092
+
+    - name: controller
+      port: 9093
+
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: kafka
+
+spec:
+  serviceName: kafka
+  replicas: 1
+
+  selector:
+    matchLabels:
+      app: kafka
+
+  template:
+    metadata:
+      labels:
+        app: kafka
+
+    spec:
+      securityContext:
+        fsGroup: 1000
+
+      containers:
+        - name: kafka
+          image: apache/kafka:4.4.0
+
+          ports:
+            - containerPort: 9092
+            - containerPort: 9093
+
+          envFrom:
+            - secretRef:
+                name: kafka-env
+
+          startupProbe:
+            exec:
+              command:
+                - /opt/kafka/bin/kafka-topics.sh
+                - --bootstrap-server
+                - localhost:9092
+                - --list
+
+            periodSeconds: 10
+            timeoutSeconds: 10
+            failureThreshold: 36
+
+          readinessProbe:
+            exec:
+              command:
+                - /opt/kafka/bin/kafka-topics.sh
+                - --bootstrap-server
+                - localhost:9092
+                - --list
+
+            periodSeconds: 20
+            timeoutSeconds: 10
+
+          resources:
+            requests:
+              cpu: 250m
+              memory: 512Mi
+
+            limits:
+              memory: 1Gi
+
+          volumeMounts:
+            - name: kafka-data
+              mountPath: /var/lib/kafka/data
+
+  volumeClaimTemplates:
+    - metadata:
+        name: kafka-data
+
+      spec:
+        accessModes:
+          - ReadWriteOnce
+
+        resources:
+          requests:
+            storage: 2Gi
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: jaeger
+
+spec:
+  selector:
+    app: jaeger
+
+  ports:
+    - name: otlp-grpc
+      port: 4317
+
+    - name: otlp-http
+      port: 4318
+
+    - name: ui
+      port: 16686
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: jaeger
+
+spec:
+  replicas: 1
+
+  selector:
+    matchLabels:
+      app: jaeger
+
+  template:
+    metadata:
+      labels:
+        app: jaeger
+
+    spec:
+      containers:
+        - name: jaeger
+          image: cr.jaegertracing.io/jaegertracing/jaeger:2.23.0
+
+          envFrom:
+            - secretRef:
+                name: jaeger-env
+
+          ports:
+            - containerPort: 4317
+            - containerPort: 4318
+            - containerPort: 16686
+
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi

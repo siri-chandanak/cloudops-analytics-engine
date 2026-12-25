@@ -1,0 +1,69 @@
+apiVersion: batch/v1
+kind: Job
+
+metadata:
+  name: migrate
+
+spec:
+  backoffLimit: 3
+
+  template:
+    spec:
+      restartPolicy: Never
+
+      containers:
+        - name: migrate
+          image: cloudops-engine:25
+          imagePullPolicy: IfNotPresent
+
+          envFrom:
+            - configMapRef:
+                name: cloudops-runtime
+
+            - secretRef:
+                name: migrate-env
+
+          command:
+            - alembic
+            - -c
+            - /app/alembic.ini
+            - upgrade
+            - head
+
+---
+apiVersion: batch/v1
+kind: Job
+
+metadata:
+  name: kafka-init
+
+spec:
+  backoffLimit: 3
+
+  template:
+    spec:
+      restartPolicy: Never
+
+      containers:
+        - name: kafka-init
+          image: apache/kafka:4.4.0
+
+          command:
+            - /bin/bash
+            - -ec
+
+          args:
+            - |
+              /opt/kafka/bin/kafka-topics.sh \
+                --bootstrap-server kafka:9092 \
+                --create --if-not-exists \
+                --topic cloudops.telemetry.v1 \
+                --partitions 3 \
+                --replication-factor 1
+
+              /opt/kafka/bin/kafka-topics.sh \
+                --bootstrap-server kafka:9092 \
+                --create --if-not-exists \
+                --topic cloudops.telemetry.dlq \
+                --partitions 1 \
+                --replication-factor 1
