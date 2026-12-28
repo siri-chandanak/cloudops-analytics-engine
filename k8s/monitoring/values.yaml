@@ -1,0 +1,198 @@
+fullnameOverride: cloudops-monitoring
+
+# --------------------------------------------------
+# Prometheus Operator
+# --------------------------------------------------
+
+prometheusOperator:
+  enabled: true
+
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+
+# --------------------------------------------------
+# Prometheus
+# --------------------------------------------------
+
+prometheus:
+  enabled: true
+
+  service:
+    type: ClusterIP
+
+  prometheusSpec:
+    replicas: 1
+
+    scrapeInterval: 15s
+    evaluationInterval: 15s
+
+    retention: 7d
+    retentionSize: "1500MB"
+
+    resources:
+      requests:
+        cpu: 200m
+        memory: 512Mi
+
+      limits:
+        memory: 1536Mi
+
+    # Select monitors and rules with the Helm release label.
+    serviceMonitorSelectorNilUsesHelmValues: true
+    podMonitorSelectorNilUsesHelmValues: true
+    ruleSelectorNilUsesHelmValues: true
+
+    storageSpec:
+      volumeClaimTemplate:
+        spec:
+          storageClassName: standard
+
+          accessModes:
+            - ReadWriteOnce
+
+          resources:
+            requests:
+              storage: 2Gi
+
+# --------------------------------------------------
+# Grafana
+# --------------------------------------------------
+
+grafana:
+  enabled: true
+
+  defaultDashboardsEnabled: true
+
+  adminPassword: ""
+
+  admin:
+    existingSecret: grafana-admin
+    userKey: admin-user
+    passwordKey: admin-password
+
+  service:
+    type: ClusterIP
+
+  persistence:
+    enabled: true
+    type: pvc
+    storageClassName: standard
+    size: 1Gi
+
+    accessModes:
+      - ReadWriteOnce
+
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+
+    limits:
+      memory: 512Mi
+
+  sidecar:
+    dashboards:
+      enabled: true
+      label: grafana_dashboard
+      labelValue: "1"
+      searchNamespace: monitoring
+
+    datasources:
+      enabled: true
+      defaultDatasourceEnabled: true
+      uid: prometheus
+
+# --------------------------------------------------
+# Alertmanager
+# --------------------------------------------------
+
+alertmanager:
+  enabled: true
+
+  service:
+    type: ClusterIP
+
+  alertmanagerSpec:
+    replicas: 1
+
+    resources:
+      requests:
+        cpu: 30m
+        memory: 64Mi
+
+      limits:
+        memory: 256Mi
+
+    storage:
+      volumeClaimTemplate:
+        spec:
+          storageClassName: standard
+
+          accessModes:
+            - ReadWriteOnce
+
+          resources:
+            requests:
+              storage: 1Gi
+
+  config:
+    global:
+      resolve_timeout: 5m
+
+    route:
+      receiver: local-only
+
+      group_by:
+        - alertname
+        - namespace
+
+      group_wait: 15s
+      group_interval: 30s
+      repeat_interval: 4h
+
+    receivers:
+      - name: local-only
+
+# --------------------------------------------------
+# Kubernetes infrastructure metrics
+# --------------------------------------------------
+
+kubeStateMetrics:
+  enabled: true
+
+nodeExporter:
+  enabled: true
+
+kubelet:
+  enabled: true
+
+kubeApiServer:
+  enabled: true
+
+# --------------------------------------------------
+# Local Kind cluster configuration
+# --------------------------------------------------
+
+kubeControllerManager:
+  enabled: false
+
+kubeScheduler:
+  enabled: false
+
+kubeEtcd:
+  enabled: false
+
+kubeProxy:
+  enabled: false
+
+defaultRules:
+  create: true
+
+  rules:
+    kubeControllerManager: false
+    kubeSchedulerAlerting: false
+    kubeSchedulerRecording: false
+    etcd: false
+    kubeProxy: false
